@@ -1,3 +1,7 @@
+## Live Dashboard
+
+[Open Customer Churn Prediction Dashboard](https://customer-churn-prediction-shap-ilxj5rvzgeqpbflaqcmjox.streamlit.app/)
+
 # Customer Churn Prediction with SHAP
 
 An end-to-end machine learning project that predicts customer churn and explains individual predictions using SHAP.
