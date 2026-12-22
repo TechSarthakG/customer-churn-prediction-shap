@@ -1,18 +1,42 @@
 from pathlib import Path
 
-import joblib
 import matplotlib.pyplot as plt
 import pandas as pd
 import shap
 import streamlit as st
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
 
 st.set_page_config(page_title="Churn Analytics", page_icon="📊", layout="wide")
 base_dir = Path(__file__).parent
 
 
 @st.cache_resource
-def load_model():
-    return joblib.load(base_dir / "churn_model_compressed.pkl")
+def load_model(data):
+    cleaned = data.copy()
+    cleaned["TotalCharges"] = pd.to_numeric(cleaned["TotalCharges"], errors="coerce")
+    cleaned.loc[cleaned["tenure"] == 0, "TotalCharges"] = (
+        cleaned.loc[cleaned["tenure"] == 0, "TotalCharges"].fillna(0)
+    )
+    X = cleaned.drop(columns=["customerID", "Churn"])
+    y = cleaned["Churn"].map({"No": 0, "Yes": 1})
+    numeric_cols = X.select_dtypes(include="number").columns.tolist()
+    category_cols = X.select_dtypes(exclude="number").columns.tolist()
+    preprocessing = ColumnTransformer([
+        ("category", OneHotEncoder(handle_unknown="ignore"), category_cols),
+        ("numeric", "passthrough", numeric_cols),
+    ])
+    X_train, _, y_train, _ = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+    pipeline = Pipeline([
+        ("preprocessor", preprocessing),
+        ("classifier", RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)),
+    ])
+    return pipeline.fit(X_train, y_train)
 
 
 @st.cache_data
@@ -20,8 +44,9 @@ def load_data():
     return pd.read_csv(base_dir / "telcochurn.csv")
 
 
-model = load_model()
 data = load_data()
+with st.spinner("Preparing the prediction model..."):
+    model = load_model(data)
 features = [c for c in data.columns if c not in ("customerID", "Churn")]
 
 st.markdown("""
